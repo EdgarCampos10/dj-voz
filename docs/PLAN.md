@@ -41,7 +41,7 @@ Desde el 2 de marzo de 2026 Discord cifra todas las llamadas de voz de punta a p
 | Librería | Estado de recibir voz con DAVE |
 |---|---|
 | `@discordjs/voice` (Node.js) | Versión estable 0.19.2 tiene un fallo que corta el audio ([#11653](https://github.com/discordjs/discord.js/issues/11653)). Se arregló el 21 de noviembre de 2026, pero solo está en versiones de desarrollo. |
-| Pycord 2.8.1 (Python) | Tiene arreglos para descifrar audio recibido (abril y septiembre de 2026). Hay un fallo abierto sobre audio de salida con `davey` 0.2.0. |
+| Pycord (Python) | La versión publicada 2.8.1 no puede recibir voz (comprobado el 3 de diciembre de 2026). La recepción con DAVE está en el [PR 3159](https://github.com/Pycord-Development/pycord/pull/3159), sin fusionar; usamos su commit `673a315`. |
 | discord.py 2.7.1 + `voice-recv` | Funciona solo con forks de la comunidad. Hay reportes de fallos. |
 
 Conclusión: ninguna opción está garantizada. Por eso el proyecto empieza con una **prueba de 1 a 2 días** (fase 0) antes de construir lo demás.
@@ -88,7 +88,7 @@ Canal de voz de Discord
 
 | Pieza | Herramienta | Por qué |
 |---|---|---|
-| Discord | Pycord 2.8+ | Mejor soporte actual para recibir voz cifrada |
+| Discord | Pycord (commit del PR 3159) | Mejor soporte actual para recibir voz cifrada |
 | Detectar cuándo alguien habla | Silero VAD (incluido en faster-whisper) | Corta frases por silencio, evita transcribir ruido |
 | Voz a texto | faster-whisper, modelo `small` | Gratis, local, buen español. Funciona en CPU; una GPU NVIDIA lo acelera |
 | Palabra clave | Buscar "DJ" y variantes en el texto | Simple. Si consume mucho, se cambia a openWakeWord |
@@ -243,10 +243,10 @@ dj-voz/
 | Spotify bloquea apps nuevas | Alta para playlists | En la 1.0 solo canciones sueltas |
 | Tu PC apagada = bot apagado | Segura | Docker y servidor después de la 1.0 |
 
-## 8. Decisiones pendientes
+## 8. Decisiones tomadas (3 de diciembre de 2026)
 
-1. **Palabra clave:** "DJ" o algo más fácil de reconocer.
-2. **Links de Spotify en la 1.0:** sí (requiere crear app gratis en Spotify) o dejarlos para después.
+1. **Palabra clave:** "DJ". Si Whisper falla mucho en la fase 0 o 2, se cambia a "Oye DJ".
+2. **Links de Spotify:** entran en la 1.0, solo canciones sueltas, en la fase 3. Requiere crear una app en Spotify.
 
 ## 9. Requisitos
 

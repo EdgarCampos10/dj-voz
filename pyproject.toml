@@ -1,0 +1,34 @@
+[project]
+name = "dj-voz"
+version = "0.0.1"
+description = "Bot de música para Discord al que se le habla por voz"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "av>=11,<18",
+    "faster-whisper>=1.2.1",
+    "py-cord[voice]>=2.8.1",
+    "python-dotenv>=1.2.4",
+    "yt-dlp[default]>=2026.11.23",
+    "ytmusicapi>=1.12.4",
+]
+
+[project.scripts]
+dj-voz = "dj_voz.bot:main"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 110
+
+[tool.uv.sources]
+py-cord = { git = "https://github.com/Pycord-Development/pycord.git", rev = "673a315f97f4d0351e680ec988c4e16c09077038" }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
