@@ -51,14 +51,41 @@ def _title_key(title: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", plain.lower()))
 
 
-def pick(results: list[dict]) -> Track | None:
-    """El primer resultado, con las demás versiones de la misma canción."""
+def _words(text: str) -> set[str]:
+    return set(_title_key(text).split())
+
+
+def _best(tracks: list[Track], query: str) -> Track:
+    """El primer resultado, salvo que otro encaje claramente mejor con lo dicho.
+
+    Si en la petición se cuela charla, el buscador puede poner delante otra canción.
+    Solo se cambia por una cuyo título completo y artista aparezcan en la petición.
+    """
+    said = _words(query)
+
+    def titled(track: Track) -> bool:
+        words = _words(track.title)
+        return bool(words) and words <= said
+
+    def by_artist(track: Track) -> bool:
+        return any(len(w) > 3 and w in said for w in _title_key(track.artists).split())
+
+    if titled(tracks[0]):
+        return tracks[0]
+    matches = [t for t in tracks[1:] if titled(t) and by_artist(t)]
+    # A igualdad, max conserva el orden del buscador.
+    return max(matches, key=lambda t: len(_words(t.title)), default=tracks[0])
+
+
+def pick(results: list[dict], query: str = "") -> Track | None:
+    """El mejor resultado, con las demás versiones de la misma canción."""
     tracks = [_from_result(r) for r in results if r.get("videoId")]
     if not tracks:
         return None
-    first, key = tracks[0], _title_key(tracks[0].title)
-    others = tuple(t for t in tracks[1:] if _title_key(t.title) == key)
-    return replace(first, others=others)
+    best = _best(tracks, query)
+    key = _title_key(best.title)
+    others = tuple(t for t in tracks if t is not best and _title_key(t.title) == key)
+    return replace(best, others=others)
 
 
 def find(query: str) -> Track:
@@ -70,7 +97,7 @@ def find(query: str) -> Track:
         return Track(url, info.get("title") or url, info.get("uploader") or "", info.get("id") or "")
     if "://" in query:
         raise NotFound("Por ahora solo acepto links de YouTube.")
-    track = pick(YTMusic().search(query, filter="songs", limit=10))
+    track = pick(YTMusic().search(query, filter="songs", limit=10), query)
     if track is None:
         raise NotFound(f"No encontré «{query}».")
     return track

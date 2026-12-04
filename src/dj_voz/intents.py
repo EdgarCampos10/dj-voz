@@ -14,15 +14,20 @@ class Intent:
 
 
 # Formas en que Whisper puede escribir "DJ" al principio de la frase.
-_WAKE = re.compile(
-    r"^\W*(?:(?:oye|ey|hey)\W+)?"
-    r"(?:d\W?j\b\.?|di\W?(?:jei|jey|yei|yey)\b|dee\W?jay\b|(?:de|di)yei\b|yei\b)\W*",
-    re.IGNORECASE,
+_NAME = r"(?:d\W?j\b\.?|di\W?(?:jei|jey|yei|yey)\b|dee\W?jay\b|(?:de|di)yei\b|yei\b)"
+_WAKE = re.compile(r"^\W*(?:(?:oye|ey|hey)\W+)?" + _NAME + r"\W*", re.IGNORECASE)
+_WAKE_ANYWHERE = re.compile(r"\b" + _NAME + r"\W*", re.IGNORECASE)
+# Titubeos entre "DJ" y la orden.
+_FILLERS = re.compile(
+    r"^(?:(?:eh+|em+|mm+|este|a ver|oye|por favor|porfa|(?:me )?(?:puedes|podes|podrias))\b[\s,.]*)+"
 )
 
+# Lo que separa el verbo de la canción: al dudar, Whisper escribe "ponme, yochi".
+_GAP = r"[\s,;:.]+"
+
 _PLAY = re.compile(
-    r"^(?:pon(?:me|nos|le|ga|game|e|es|er)?|reprodu(?:ce|ceme|zca)|toca(?:me)?|play"
-    r"|quiero (?:oir|escuchar)|(?:me )?pones)\s+(.+)$"
+    r"^(?:pon(?:me|nos|le|ga|game|e|es|er|erme)?|reprodu(?:ce|ceme|zca)|toca(?:me)?|play"
+    r"|quiero (?:oir|escuchar)|(?:me )?pones)" + _GAP + r"(.+)$"
 )
 
 _STOP = (
@@ -34,10 +39,13 @@ _STOP = (
 _PLAY_NEXT = re.compile(
     r"^(?:(?:que )?(?:la )?(?:siguiente|proxima)(?: (?:cancion|rola))?(?: que)? sea"
     r"|(?:luego|despues(?: de (?:esta|esa))?)[,]? (?:pon(?:me|ga|gas)?|toca(?:me)?|que suene)"
-    r"|(?:de|como) siguiente[,]? pon(?:me)?)[,:]? +(.+)$"
+    r"|(?:de|como) siguiente[,]? pon(?:me)?)" + _GAP + r"(.+)$"
 )
 # "pon X como siguiente"
-_PLAY_AS_NEXT = re.compile(r"^pon(?:me)? +(.+?)[,]? (?:como|de) (?:la )?siguiente$")
+_PLAY_AS_NEXT = re.compile(r"^pon(?:me)?" + _GAP + r"(.+?)[,]? (?:como|de) (?:la )?siguiente$")
+
+# Órdenes que quedaron a medias por una pausa: lo que falta viene en la frase siguiente.
+_UNFINISHED = {"": "", "me": "ponme", "pon": "ponme", "ponme": "ponme", "pone": "ponme", "ponga": "ponme"}
 
 # Whisper confunde b y v ("Bete") y pega letras ("Bajel volumen").
 # La orden debe ser la frase completa: "para" suelto pausa, "pon Para siempre" no.
@@ -66,30 +74,65 @@ def _plain(text: str) -> str:
 
 
 def strip_wake_word(text: str) -> str | None:
-    """Devuelve lo que sigue a "DJ", o None si la frase no empieza así."""
+    """Devuelve la orden dirigida al bot, o None si la frase no es para él.
+
+    Al principio de la frase basta con "DJ". En medio de otra charla solo cuenta
+    si lo que sigue es una orden, para no reaccionar a "la DJ del bar".
+    """
     text = unicodedata.normalize("NFC", text.strip())
-    match = _WAKE.match(_plain(text))
+    plain = _plain(text)
+    # La última mención seguida de una orden gana: suele ser la corrección.
+    for later in reversed(list(_WAKE_ANYWHERE.finditer(plain))):
+        order = text[later.end() :]
+        if parse(order):
+            return order
+    match = _WAKE.match(plain)
     return text[match.end() :] if match else None
+
+
+def mentions_wake_word(text: str) -> bool:
+    """¿Se nombra al bot en algún punto? Sirve para el principio de una frase a medias."""
+    return bool(_WAKE_ANYWHERE.search(_plain(unicodedata.normalize("NFC", text))))
+
+
+def _simple(plain: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]", " ", plain).split())
+
+
+def unfinished(order: str) -> str | None:
+    """Si la orden quedó a medias, lo que hay que anteponer a la frase siguiente."""
+    return _UNFINISHED.get(_simple(_plain(unicodedata.normalize("NFC", order))))
 
 
 def parse(text: str) -> Intent | None:
     """Interpreta una orden que ya no lleva la palabra clave."""
-    text = unicodedata.normalize("NFC", text).strip(" \t\n.,;:!¡?¿\"'")
+    edges = " \t\n.,;:!¡?¿\"'"
+    text = unicodedata.normalize("NFC", text).strip(edges)
+    if filler := _FILLERS.match(_plain(text)):
+        text = text[filler.end() :].strip(edges)
     if not text:
         return None
     plain = _plain(text)
-    simple = " ".join(re.sub(r"[^\w\s]", " ", plain).split())
-    for name, pattern in _COMMAND_PATTERNS:
-        if pattern.match(simple):
-            return Intent(name)
+    if command := _command(plain):
+        return command
     for action, pattern in (("play_next", _PLAY_NEXT), ("play_next", _PLAY_AS_NEXT), ("play", _PLAY)):
         match = pattern.match(plain)
         if match:
             return Intent(action, _clean_query(text[match.start(1) : match.end(1)]))
+    # "Salta. Oye, cúbreme": la orden es la primera frase; lo demás es charla.
+    return _command(re.split(r"[.!?]", plain, maxsplit=1)[0])
+
+
+def _command(plain: str) -> Intent | None:
+    simple = _simple(plain)
+    for name, pattern in _COMMAND_PATTERNS:
+        if pattern.match(simple):
+            return Intent(name)
     return None
 
 
 def _clean_query(query: str) -> str:
+    query = " ".join(re.sub(r"[,;]+(?=\s|$)", " ", query).split())
     return re.sub(
         r"^(?:la (?:canci[oó]n|rola)(?: de)?|una de|algo de)\s+", "", query, flags=re.IGNORECASE
     ).strip()

@@ -1,6 +1,6 @@
 import pytest
 
-from dj_voz.intents import Intent, parse, strip_wake_word
+from dj_voz.intents import Intent, mentions_wake_word, parse, strip_wake_word, unfinished
 
 
 @pytest.mark.parametrize(
@@ -97,3 +97,61 @@ def test_talk_without_wake_word_is_ignored(text):
 
 def test_unknown_order():
     assert parse("qué hora es") is None
+
+
+@pytest.mark.parametrize(
+    "text, query",
+    [
+        # Transcripciones reales: al dudar antes de un nombre largo aparece una coma.
+        (
+            "DJ, ponme, yochi, de arcángel, de la ghetto, de Jowell y Randy",
+            "yochi de arcángel de la ghetto de Jowell y Randy",
+        ),
+        ("DJ, ponme, si en tu mente estuve de Nesquite", "si en tu mente estuve de Nesquite"),
+        ("DJ, pon, siento mente, estuve de Nesquite.", "siento mente estuve de Nesquite"),
+        ("DJ. Ponme. Besos en guerra", "Besos en guerra"),
+        ("DJ, ponme: 10,000 horas", "10,000 horas"),
+    ],
+)
+def test_pauses_do_not_break_the_order(text, query):
+    assert parse(strip_wake_word(text)) == Intent("play", query)
+
+
+def test_pause_after_the_verb_of_play_next():
+    assert parse("la siguiente que sea, Rosa, Pastel") == Intent("play_next", "Rosa Pastel")
+
+
+@pytest.mark.parametrize(
+    "order, prefix", [("", ""), ("me", "ponme"), ("Ponme...", "ponme"), ("pon,", "ponme")]
+)
+def test_unfinished_orders(order, prefix):
+    assert unfinished(order) == prefix
+
+
+@pytest.mark.parametrize("order", ["pausa", "ponme Rosa Pastel", "se llama"])
+def test_finished_orders(order):
+    assert unfinished(order) is None
+
+
+@pytest.mark.parametrize(
+    "text, action, query",
+    [
+        ("no manches, DJ ponme Besos en guerra", "play", "Besos en guerra"),
+        ("ahí viene uno. DJ, salta", "skip", ""),
+        ("DJ ponme Rosa, no, DJ ponme Besos en guerra", "play", "Besos en guerra"),
+        ("corre corre DJ, pausa. Cúbreme", "pause", ""),
+        ("DJ, eh, ponme Besos en guerra", "play", "Besos en guerra"),
+        ("DJ, a ver, salta", "skip", ""),
+        ("DJ, salta. Oye, cúbreme", "skip", ""),
+        ("DJ, ¿me puedes poner Besos en guerra?", "play", "Besos en guerra"),
+        ("DJ, ponme Got Us Falling in Love de DJ Snake", "play", "Got Us Falling in Love de DJ Snake"),
+    ],
+)
+def test_orders_among_talk(text, action, query):
+    assert parse(strip_wake_word(text)) == Intent(action, query)
+
+
+@pytest.mark.parametrize("text", ["le dije al DJ que no", "mi DJ favorito es Tiesto"])
+def test_mentioning_the_dj_is_not_an_order(text):
+    assert strip_wake_word(text) is None
+    assert mentions_wake_word(text)
