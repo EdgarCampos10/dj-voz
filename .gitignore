@@ -1,3 +1,6 @@
+# Ajustes locales del panel
+config.json
+
 # Secretos
 .env
 .env.*

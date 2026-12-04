@@ -20,7 +20,7 @@ foreach ($programa in 'uv', 'ffmpeg') {
 
 Push-Location $Raiz
 try {
-    uv sync --quiet
+    uv sync --quiet --inexact  # no quita el extra gpu si está instalado
     if ($LASTEXITCODE -ne 0) { throw 'uv sync fallo' }
 } finally {
     Pop-Location

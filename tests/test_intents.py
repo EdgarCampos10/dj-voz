@@ -34,6 +34,18 @@ def test_spoken_play(text):
         ("qué sigue", "queue"),
         ("vete, por favor", "leave"),
         ("entra", "join"),
+        ("detente", "stop"),
+        ("para la música", "stop"),
+        ("quita la música", "stop"),
+        ("ya no más", "stop"),
+        ("la otra", "version"),
+        ("ponme la otra", "version"),
+        ("otra versión", "version"),
+        ("esa no era", "version"),
+        ("otra", "skip"),
+        ("modo automático", "auto_on"),
+        ("quita el automático", "auto_off"),
+        ("limpia la cola", "clear"),
         # Transcripciones reales de la fase 0.
         ("Salta", "skip"),
         ("Pausa", "pause"),
@@ -45,6 +57,28 @@ def test_spoken_play(text):
 )
 def test_commands(text, action):
     assert parse(text) == Intent(action)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "la siguiente que sea Rosa Pastel",
+        "La siguiente que sea, Rosa Pastel.",
+        "que la siguiente sea Rosa Pastel",
+        "la próxima canción sea Rosa Pastel",
+        "después pon Rosa Pastel",
+        "después de esta ponme la canción Rosa Pastel",
+        "luego pon Rosa Pastel",
+        "pon Rosa Pastel como siguiente",
+    ],
+)
+def test_play_next(text):
+    assert parse(text) == Intent("play_next", "Rosa Pastel")
+
+
+@pytest.mark.parametrize("title", ["Después de ti", "La siguiente", "Luego de ti"])
+def test_titles_are_not_taken_as_play_next(title):
+    assert parse(f"pon {title}") == Intent("play", title)
 
 
 def test_song_title_that_looks_like_a_command():

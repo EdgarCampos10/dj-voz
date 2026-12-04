@@ -25,16 +25,34 @@ _PLAY = re.compile(
     r"|quiero (?:oir|escuchar)|(?:me )?pones)\s+(.+)$"
 )
 
+_STOP = (
+    r"(?:(?:para|deten|quita|apaga)(?:le|la)? (?:ya )?(?:(?:la )?musica|todo)"
+    r"|(?:ya )?no mas(?: musica)?|detente|callate|silencio|stop)"
+)
+
+# "La siguiente que sea…": va primero en la cola sin cortar lo que suena.
+_PLAY_NEXT = re.compile(
+    r"^(?:(?:que )?(?:la )?(?:siguiente|proxima)(?: (?:cancion|rola))?(?: que)? sea"
+    r"|(?:luego|despues(?: de (?:esta|esa))?)[,]? (?:pon(?:me|ga|gas)?|toca(?:me)?|que suene)"
+    r"|(?:de|como) siguiente[,]? pon(?:me)?)[,:]? +(.+)$"
+)
+# "pon X como siguiente"
+_PLAY_AS_NEXT = re.compile(r"^pon(?:me)? +(.+?)[,]? (?:como|de) (?:la )?siguiente$")
+
 # Whisper confunde b y v ("Bete") y pega letras ("Bajel volumen").
 # La orden debe ser la frase completa: "para" suelto pausa, "pon Para siempre" no.
 _COMMANDS = [
     ("skip", r"(?:salta(?:la)?|saltar|siguiente|la siguiente|esa no|otra|skip|next)"),
-    ("pause", r"(?:pausa(?:la)?|pausar|detente|para(?:la)?|alto|stop)"),
+    ("pause", r"(?:pausa(?:la)?|pausar|para(?:la)?|alto)"),
+    ("stop", _STOP),
+    ("version", r"(?:(?:pon(?:me)? )?(?:la )?otra version|(?:pon(?:me)? )?la otra|(?:esa )?no era(?: esa)?)"),
+    ("auto_on", r"(?:(?:activa|pon) (?:el )?(?:modo )?automatico|modo automatico|(?:activa )?autoplay)"),
+    ("auto_off", r"(?:(?:quita|desactiva|apaga) (?:el )?(?:modo )?(?:automatico|autoplay)|sin automatico)"),
     ("resume", r"(?:si(?:gue|ge)(?:le|n)?|sigan|continua(?:r)?|reanuda|dale|play)"),
     ("louder", r"(?:su[bv](?:ele|ale|el|al|e|a)(?: (?:(?:el|al) )?volumen)?|mas (?:alto|fuerte|volumen))"),
     ("quieter", r"(?:[bv]aj(?:ale|ele|al|el|a|e)(?: (?:(?:el|al) )?volumen)?|mas (?:bajo|suave|quedito))"),
     ("queue", r"(?:cola|la cola|ver (?:la )?cola|que sigue|que viene)"),
-    ("clear", r"(?:limpia(?:r)? (?:la )?cola|quita todo|borra (?:la )?cola)"),
+    ("clear", r"(?:limpia(?:r)? (?:la )?cola|borra (?:la )?cola)"),
     ("leave", r"(?:[bv]ete|sal(?:te)?|adios|chao|bye|desconectate)"),
     ("join", r"(?:entra|ven|conectate)"),
     ("help", r"(?:ayuda|help|comandos)"),
@@ -64,11 +82,14 @@ def parse(text: str) -> Intent | None:
     for name, pattern in _COMMAND_PATTERNS:
         if pattern.match(simple):
             return Intent(name)
-    match = _PLAY.match(plain)
-    if match:
-        query = text[match.start(1) :]
-        query = re.sub(
-            r"^(?:la (?:canci[oó]n|rola)(?: de)?|una de|algo de)\s+", "", query, flags=re.IGNORECASE
-        )
-        return Intent("play", query.strip())
+    for action, pattern in (("play_next", _PLAY_NEXT), ("play_next", _PLAY_AS_NEXT), ("play", _PLAY)):
+        match = pattern.match(plain)
+        if match:
+            return Intent(action, _clean_query(text[match.start(1) : match.end(1)]))
     return None
+
+
+def _clean_query(query: str) -> str:
+    return re.sub(
+        r"^(?:la (?:canci[oó]n|rola)(?: de)?|una de|algo de)\s+", "", query, flags=re.IGNORECASE
+    ).strip()

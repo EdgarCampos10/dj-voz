@@ -168,6 +168,24 @@ Cada fase termina con algo que funciona y se puede probar en tu servidor.
 3. Docker para correrlo en un servidor 24/7.
 4. Playlists de Spotify si sus límites lo permiten.
 
+### Estado (3 de diciembre de 2026)
+
+| Fase | Hecho | Falta |
+|---|---|---|
+| 0 · oído | Oye y transcribe en canal cifrado | Prueba de 30 minutos completa y entrar con alguien hablando |
+| 1 · texto | Buscar, links de YouTube, cola, saltar, pausar, seguir, volumen, salir, salir solo si el canal queda vacío | Probar 20 canciones seguidas |
+| 2 · voz | Palabra «DJ», mismas órdenes, bajar música al oír «DJ» (con GPU) | Probar 18 de 20 órdenes con música y 3 personas |
+| 3 · Spotify y acabado | El audio no se guarda | Links de Spotify, mejores mensajes de error, probar reconexión |
+| 4 · versión 1.0 | Pruebas automáticas | Revisión en GitHub (CI, mypy), guía de instalación, `v1.0.0` |
+
+Además del plan: reproducción automática, «la otra», «la siguiente que sea…», transcripción en GPU y aplicación de Windows con instalador (en lugar del «panel web» previsto para después de la 1.0).
+
+### Aplicación de Windows
+
+- Ventana con pywebview (interfaz en HTML, usa WebView2). El bot corre en un proceso aparte sin consola visible; cerrar la ventana lo apaga.
+- PyInstaller genera `DJ voz.exe` y `dj-voz-bot.exe`; Inno Setup genera el instalador.
+- Pendiente para compartirla con otras personas: incluir o instalar FFmpeg y Deno, revisar sus licencias, firmar el instalador (sin firma, Windows muestra una advertencia) y publicarlo como versión en GitHub.
+
 ## 5. Repositorio en GitHub
 
 ### Datos

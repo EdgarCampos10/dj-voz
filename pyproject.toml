@@ -10,12 +10,21 @@ dependencies = [
     "faster-whisper>=1.2.1",
     "py-cord[voice]>=2.8.1",
     "python-dotenv>=1.2.4",
+    "pywebview==6.2.1 ; sys_platform == 'win32'",
     "yt-dlp[default]>=2026.11.23",
     "ytmusicapi>=1.12.4",
 ]
 
 [project.scripts]
 dj-voz = "dj_voz.bot:main"
+
+[project.gui-scripts]
+dj-voz-app = "dj_voz.app:main"
+
+[project.optional-dependencies]
+gpu = [
+    "nvidia-cublas-cu12==12.9.2.10 ; sys_platform == 'win32'",
+]
 
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]
@@ -29,6 +38,7 @@ py-cord = { git = "https://github.com/Pycord-Development/pycord.git", rev = "673
 
 [dependency-groups]
 dev = [
+    "pyinstaller==6.22.3 ; sys_platform == 'win32'",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
